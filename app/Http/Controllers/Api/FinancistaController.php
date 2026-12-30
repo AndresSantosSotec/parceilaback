@@ -495,12 +495,15 @@ class FinancistaController extends Controller
             }
         }
 
-        $objetivo = $vencidas !== [] ? $vencidas : ($proxima ? [$proxima] : []);
+        // Sugerir solo una cuota a la vez (la vencida más antigua) para evitar liquidar todo por error
+        $objetivo = $vencidas !== [] ? [$vencidas[0]] : ($proxima ? [$proxima] : []);
         $capital = round(array_sum(array_column($objetivo, 'capital')), 2);
         $interes = round(array_sum(array_column($objetivo, 'interes')), 2);
         $mora = 0.0;
-        foreach ($vencidas as $fila) {
-            $mora += $this->moraDe($fila['capital'], Carbon::parse($fila['fecha'])->startOfDay(), $fecha, $config);
+        if ($vencidas !== []) {
+            foreach ($objetivo as $fila) {
+                $mora += $this->moraDe($fila['capital'], Carbon::parse($fila['fecha'])->startOfDay(), $fecha, $config);
+            }
         }
 
         if ($cuotas === []) {
@@ -516,7 +519,7 @@ class FinancistaController extends Controller
         } elseif ($vencidas !== []) {
             $nota = count($vencidas) === 1
                 ? 'Cuota '.$vencidas[0]['numero'].' vencida el '.$vencidas[0]['fecha'].'.'
-                : 'Se suman '.count($vencidas).' cuotas vencidas a la fecha elegida.';
+                : 'Cuota '.$vencidas[0]['numero'].' vencida el '.$vencidas[0]['fecha'].' (hay '.count($vencidas).' cuotas vencidas; se sugiere pagar una a la vez y puedes editar los montos).';
         } else {
             $nota = 'A esa fecha aún no vence una cuota. Se toma la próxima, la '.$proxima['numero'].' del '.$proxima['fecha'].'.';
         }
